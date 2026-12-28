@@ -132,10 +132,28 @@ if [ -z "$chezmoi" ]; then
 		chezmoi="${BIN_DIR}/chezmoi"
 	fi
 fi
+
+# https://get.chezmoi.io runs `unzip` on Windows, which Git for Windows does not
+# promise to ship. The release also carries the same executable unarchived, for
+# amd64 only; Windows on ARM emulates it.
+#
+# Downloaded under another name first: an interrupted download must not leave
+# something that looks installed.
+install_chezmoi_windows_executable() {
+	mkdir -p "$(dirname "$chezmoi")" &&
+		fetch https://github.com/twpayne/chezmoi/releases/latest/download/chezmoi-windows-amd64.exe \
+			>"${chezmoi}.partial" &&
+		chmod +x "${chezmoi}.partial" &&
+		mv "${chezmoi}.partial" "$chezmoi"
+}
+
 if [ ! -x "$chezmoi" ]; then
 	echo "installing chezmoi to ${chezmoi}"
-	sh -c "$(fetch https://get.chezmoi.io)" -- -b "$(dirname "$chezmoi")" ||
-		die "could not install chezmoi -- see https://www.chezmoi.io"
+	if [ "$os" = windows ]; then
+		install_chezmoi_windows_executable
+	else
+		sh -c "$(fetch https://get.chezmoi.io)" -- -b "$(dirname "$chezmoi")"
+	fi || die "could not install chezmoi -- see https://www.chezmoi.io"
 fi
 
 step "dotfiles"
